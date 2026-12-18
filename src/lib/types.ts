@@ -61,6 +61,16 @@ export const Espressor = z.object({
 });
 export type Espressor = z.infer<typeof Espressor>;
 
+export const ProdusInventar = z.object({
+  cod: z.string(), nume: z.string(), um: z.string(), nota: z.string(),
+  campuri: z.array(z.object({ id: z.string(), label: z.string(), factor: z.number() })),
+});
+export type ProdusInventar = z.infer<typeof ProdusInventar>;
+export const InventarLista = z.object({
+  cand: z.string(), reguli: z.array(z.string()),
+  grupe: z.array(z.object({ id: z.string(), emoji: z.string(), nume: z.string(), produse: z.array(ProdusInventar) })),
+});
+
 export const Continut = z.object({
   versiune: z.string(),
   zilnic: z.array(Sectiune),
@@ -73,6 +83,7 @@ export const Continut = z.object({
   categorii: z.array(Categorie),
   retete: z.array(Reteta),
   espressor: Espressor,
+  inventar: InventarLista.optional(),   // missing until the backend is updated
 });
 export type Continut = z.infer<typeof Continut>;
 
@@ -83,10 +94,11 @@ export type Inregistrata = z.infer<typeof Inregistrata>;
 const Facut = z.record(z.object({ avatar: z.string(), data: z.string() }));
 export const Stare = z.object({
   data: z.string(), saptamana: z.string(), zi: z.array(Inregistrata), saptamanal: Facut, lunar: Facut,
+  inventar: z.object({ avatar: z.string(), data: z.string() }).nullable().optional(),   // this week's stock count
 });
 export type Stare = z.infer<typeof Stare>;
 
-export type TipInregistrare = 'zilnic' | 'runde' | 'temperaturi' | 'saptamanal' | 'lunar' | 'raport' | 'incident' | 'receptie' | 'reglaj' | 'tura';
+export type TipInregistrare = 'zilnic' | 'runde' | 'temperaturi' | 'saptamanal' | 'lunar' | 'raport' | 'incident' | 'receptie' | 'reglaj' | 'tura' | 'inventar';
 export type Inregistrare = {
   id: string;
   tip: TipInregistrare;

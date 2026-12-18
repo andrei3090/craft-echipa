@@ -19,6 +19,7 @@ import Manual, { ManualPage } from './screens/Manual';
 import Retete, { RetetaPage } from './screens/Retete';
 import Espressor from './screens/Espressor';
 import ScorScreen, { TuraPicker } from './screens/Scor';
+import Inventar from './screens/Inventar';
 import ProgramScreen from './screens/Program';
 
 const base = import.meta.env.BASE_URL;
@@ -65,6 +66,7 @@ function Shell() {
   else if (r0 === 'runde') page = <Runde c={c} ora={r1} stare={stare.data} />;
   else if (r0 === 'temp') page = <Temperaturi c={c} stare={stare.data} />;
   else if (r0 === 'raport') page = <Raport c={c} stare={stare.data} />;
+  else if (r0 === 'inventar') page = <Inventar c={c} stare={stare.data} />;
   else if (r0 === 'sapt') page = <Periodic c={c} stare={stare.data} />;
   else if (r0 === 'formulare') page = <Formulare c={c} />;
   else if (r0 === 'form') page = <FormularScreen c={c} id={r1} />;

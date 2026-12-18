@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { AlertTriangle, ChevronRight, CloudUpload, Coffee, Thermometer, Wallet } from 'lucide-react';
+import { AlertTriangle, ChevronRight, CloudUpload, Coffee, Package, Thermometer, Wallet } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Card, Progress } from '../components/ui';
 import { ScorCard } from './Scor';
@@ -25,6 +25,7 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
   const liste = c.zilnic.filter(s => s.tip === 'lista');
   const alerte = (stare?.zi ?? []).filter(x => x.alerta);
   const saptDone = c.saptamanal.filter(i => stare?.saptamanal[i.id]).length;
+  const inv = stare?.inventar;
   const prog = useProgram().data;
   const ziProg = prog?.saptamani[0]?.zile.find(z => z.data === prog.azi);
   const tureMele = ziProg?.sloturi.filter(s => s.avatar === me.id || s.tura === 'T') ?? [];
@@ -103,6 +104,11 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
           done={!!saved('temperaturi', 'Temperaturi dimineața') && !!saved('temperaturi', 'Temperaturi seara')} />
         <Tile onClick={() => go('raport')} icon={<Wallet className="size-7 text-jungle" />} title="Raport de închidere"
           sub="Z, card, numerar, pierderi, de comandat" done={!!saved('raport')} right={who(saved('raport'))} />
+        {c.inventar && (
+          <Tile onClick={() => go('inventar')} icon={<Package className="size-7 text-jungle" />} title="Inventarul săptămânii"
+            sub={inv ? `Numărat pe ${inv.data.slice(8, 10)}.${inv.data.slice(5, 7)}` : d.getDay() === 1 ? 'Azi, după raportul Z' : c.inventar.cand}
+            done={!!inv} right={inv && <span className="text-sm font-bold text-jungle">✔ {av(inv.avatar).emoji}</span>} />
+        )}
       </section>
 
       <Card>

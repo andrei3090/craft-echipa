@@ -82,7 +82,7 @@ export function mockApi(): Plugin {
             if (d.action === 'azi') {
               const zi = rows.filter(r => r.data === today()).map(({ json: _j, ...r }) => r);
               const done = (tip: string) => Object.fromEntries(rows.filter(r => r.tip === tip).flatMap(r => ((r.json as { facute?: string[] }).facute ?? []).map(id => [id, { avatar: r.avatar, data: r.data }])));
-              return send({ ok: true, data: today(), saptamana: 'W', zi, saptamanal: done('saptamanal'), lunar: done('lunar') });
+              return send({ ok: true, data: today(), saptamana: 'W', zi, saptamanal: done('saptamanal'), lunar: done('lunar'), inventar: (r => (r ? { avatar: r.avatar, data: r.data } : null))(rows.filter(r => r.tip === 'inventar').pop()) });
             }
             if (d.action === 'salveaza') {
               const i = d.inregistrare;

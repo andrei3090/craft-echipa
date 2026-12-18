@@ -49,6 +49,40 @@ function program(fn: string, ...args: unknown[]) {
   return f(() => today, () => now, AVATARE, { getUuid: () => crypto.randomUUID() }, (x: string) => x, progStore, args);
 }
 
+// Owner dashboard: the real backend/Admin.gs + Scor.gs over two weeks of made-up records.
+function demo(today: string): Row[] {
+  const p = resolve(__dirname, '../../backend/Scor.gs');
+  const plus = (n: number) => new Date(Date.parse(today + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const sarcini = new Function('t', 'd', readFileSync(p, 'utf8') + '\nreturn sarciniTura(t, d);');
+  const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const out: Row[] = [];
+  for (let n = -13; n < 0; n++) {
+    const d = plus(n);
+    const add = (avatar: string, tip: string, titlu: string, ora: string, rezumat: string, alerta: string, json: unknown) =>
+      out.push({ id: `${d}-${out.length}`, data: d, ora, avatar, tip, titlu, rezumat, alerta, json });
+    ([['dim', 'girafa'], ['sea', 'maimuta']] as const).forEach(([t, a], k) => {
+      add(a, 'tura', 'Tura', k ? '13:40' : '07:20', t, '', {});
+      sarcini(t, d).forEach((s: { tip: string; titlu?: string; nume: string; de: number; pana: number }, i: number) => {
+        if ((i * 7 + n * 5 + k * 3 + 200) % 11 === 0) return;                         // missing
+        const late = (i * 5 + n * 3 + 300) % 13 === 0;
+        const dif = s.tip === 'raport' && n === -4;
+        const z = 420 + ((n * n * 37) % 380);
+        add(a, s.tip, s.titlu ?? s.nume, hm(late ? s.pana + 20 : s.pana - 15), '', dif ? 'diferență numerar -12 lei' : '', s.tip !== 'raport' ? {} : {
+          valori: { z_total: String(z), z_numerar: String(Math.round(z * 0.3)), z_card: String(z - Math.round(z * 0.3)), bonuri: String(Math.round(z / 21)), copii_loc_joaca: '9' },
+          dif_card: 0, dif_numerar: dif ? -12 : 0,
+          pierderi: n % 3 === 0 ? [['Produs demo', '2', 'expirat']] : [], de_comandat: n > -5 ? [['Produs demo ' + -n, '1 din 6']] : [],
+        });
+      });
+    });
+  }
+  return out;
+}
+function panou(rows: Row[], today: string, now: string) {
+  const src = ['Scor.gs', 'Admin.gs'].map(f => readFileSync(resolve(__dirname, '../../backend', f), 'utf8')).join('\n');
+  const U = { formatString: (_f: string, h: number, m: number) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
+  return new Function('rows', 'azi', 'ora', 'AVATARE', 'Utilities', 'TZ', src + '\nreturn panouAdmin();')(() => [...demo(today), ...rows], () => today, () => now, AVATARE, U, 'Europe/Bucharest');
+}
+
 export function mockApi(): Plugin {
   const rows: Row[] = [];
   const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -68,6 +102,11 @@ export function mockApi(): Plugin {
           setTimeout(() => {
             if (d.action === 'avatare') return send({ ok: true, avatare: AVATARE.filter(a => a.id !== 'papagal') });
             if (d.action === 'program') return send(program('programPublic', d.saptamani));
+            if (d.action === 'admin_login') return d.pin === '258000' ? send({ ok: true, token: `admin.${today()}.x` }) : send({ ok: false, error: 'PIN greșit' });
+            if (d.action === 'admin_panou') {
+              if (d.token !== `admin.${today()}.x`) return send({ ok: false, error: 'sesiune expirată' });
+              return send(panou(rows, today(), new Date().toTimeString().slice(0, 5)));
+            }
             if (d.action === 'login') return d.pin === PIN ? send({ ok: true, token: `${d.avatar}.${today()}.x`, data: today() }) : send({ ok: false, error: 'PIN greșit' });
             const [avatar, day] = String(d.token || '').split('.');
             if (day !== today()) return send({ ok: false, error: 'sesiune expirată' });

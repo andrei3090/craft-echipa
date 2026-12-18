@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Delete } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getAvatare, login } from '../lib/api';
+import { go } from '../lib/route';
 import { retoken } from '../lib/outbox';
 import { useSession } from '../lib/session';
 import type { Avatar } from '../lib/types';
@@ -40,6 +41,7 @@ export default function Login() {
         <div className="w-full max-w-xl"><PinPad avatar={who} onBack={() => setWho(null)} /></div>
       )}
       {!who && avatare.data && <div className="mt-10 w-full"><ProgramLogin avatare={avatare.data} /></div>}
+      {!who && <button onClick={() => go('panou')} className="mt-8 min-h-12 px-4 text-sm font-bold text-muted underline">Panou administrator</button>}
     </div>
   );
 }

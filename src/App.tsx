@@ -20,12 +20,15 @@ import Retete, { RetetaPage } from './screens/Retete';
 import Espressor from './screens/Espressor';
 import ScorScreen, { TuraPicker } from './screens/Scor';
 import Inventar from './screens/Inventar';
+import Panou from './screens/Panou';
 import ProgramScreen from './screens/Program';
 
 const base = import.meta.env.BASE_URL;
 
 export default function App() {
   const session = useSession(s => s.session);
+  const [r0] = useRoute();
+  if (r0 === 'panou') return <Panou />;   // owner only, its own PIN
   if (!session) return <Login />;
   return <Shell />;
 }

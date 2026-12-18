@@ -1,5 +1,5 @@
 import { get, set } from 'idb-keyval';
-import { Avatar, Cerere, Continut, Program, Scor, Stare, type Inregistrare } from './types';
+import { Avatar, Cerere, Continut, PanouDate, Program, Scor, Stare, type Inregistrare } from './types';
 import { z } from 'zod';
 
 let apiUrl: string | null = null;
@@ -75,6 +75,12 @@ export async function salveaza(token: string, inregistrare: Inregistrare) {
 export async function getScor(token: string): Promise<Scor> {
   const r = await call<unknown>('scor', { token });
   return Scor.parse(r);
+}
+
+// ------------------------------------------------------------------ owner dashboard
+export const loginAdmin = (pin: string) => call<{ token: string }>('admin_login', { pin });
+export async function getPanou(token: string): Promise<PanouDate> {
+  return PanouDate.parse(await call<unknown>('admin_panou', { token }));
 }
 
 // ------------------------------------------------------------------ shift schedule (public) and swaps

@@ -121,6 +121,33 @@ export const Scor = z.object({
 });
 export type Scor = z.infer<typeof Scor>;
 
+// ------------------------------------------------------------------ owner dashboard
+const Persoana = z.object({
+  avatar: z.string(), ture: z.number(), laTimp: z.number(), intarziate: z.number(), lipsa: z.number(), procent: z.number().nullable(),
+  salvate: z.number(), deUrmarit: z.array(z.object({ nume: z.string(), ori: z.number() })),
+});
+export type Persoana = z.infer<typeof Persoana>;
+export const ZiPanou = z.object({
+  data: z.string(),
+  sarcini: z.array(z.object({ nume: z.string(), stare: z.string(), ora: z.string(), pana: z.string(), avatar: z.string(), pdf: z.string() })),
+  ture: z.array(z.object({ avatar: z.string(), tura: z.string() })),
+  alerte: z.array(z.object({ titlu: z.string(), ora: z.string(), avatar: z.string(), text: z.string(), pdf: z.string() })),
+  altele: z.array(z.object({ titlu: z.string(), ora: z.string(), avatar: z.string(), rezumat: z.string(), pdf: z.string() })),
+});
+export type ZiPanou = z.infer<typeof ZiPanou>;
+export const RaportZi = z.object({
+  data: z.string(), total: z.number(), numerar: z.number(), card: z.number(), bonuri: z.number(), copii: z.number(),
+  difCard: z.number(), difNumerar: z.number(), pierderi: z.array(z.array(z.string())), deComandat: z.array(z.array(z.string())), pdf: z.string(),
+});
+export type RaportZi = z.infer<typeof RaportZi>;
+export const PanouDate = z.object({
+  data: z.string(), ora: z.string(), avatare: z.array(Avatar), zile: z.array(ZiPanou),
+  echipa7: z.array(Persoana), echipa30: z.array(Persoana), rapoarte: z.array(RaportZi),
+  inventar: z.object({ data: z.string(), avatar: z.string(), pdf: z.string(), numarate: z.number(),
+    putine: z.array(z.object({ nume: z.string(), grupa: z.string(), total: z.number(), um: z.string() })) }).nullable(),
+});
+export type PanouDate = z.infer<typeof PanouDate>;
+
 // ------------------------------------------------------------------ shift schedule
 export const Slot = z.object({
   id: z.string(), tura: z.enum(['D', 'S', 'X', 'T']), start: z.string(), sfarsit: z.string(), avatar: z.string(),

@@ -1,4 +1,4 @@
-import type { RaportZi } from './types';
+import type { RaportZi, Saga } from './types';
 
 const ZI = ['dum', 'lun', 'mar', 'mie', 'joi', 'vin', 'sâm'];
 export const ziScurt = (d: string) => `${ZI[new Date(d + 'T12:00:00Z').getUTCDay()]} ${+d.slice(8, 10)}.${d.slice(5, 7)}`;
@@ -33,4 +33,49 @@ export function deComandat(r: RaportZi[], azi: string, zile = 7) {
     if (k) m.set(k, { produs: produs.trim(), nota, data: x.data, ori: (m.get(k)?.ori ?? 0) + 1 });
   }
   return [...m.values()].sort((a, b) => b.data.localeCompare(a.data));
+}
+
+const ultima = (s: Saga) => s.zile[s.zile.length - 1]?.d ?? '';
+const dist = (a: string, b: string) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+
+/** Products sold in the last `n` days that SAGA has (n = 0: everything), best sellers first. */
+export function produseVandute(s: Saga, n: number) {
+  const u = ultima(s), m = new Map<number, { cod: number; nume: string; buc: number; lei: number }>();
+  const zile = s.zile.filter(z => !n || z.d > plus(u, -n));
+  for (const z of zile) for (const [cod, q, t] of z.p) {
+    const x = m.get(cod) ?? { cod, nume: s.art[cod]?.[0] ?? String(cod), buc: 0, lei: 0 };
+    x.buc += q; x.lei += t; m.set(cod, x);
+  }
+  return { deLa: zile[0]?.d ?? '', panaLa: u, produse: [...m.values()].sort((a, b) => b.buc - a.buc || b.lei - a.lei) };
+}
+
+/**
+ * What runs out within `acopera` days from today. The daily use is the average over the days with sales
+ * in the last 14 days SAGA has, through the recipes; the days since the last sales report are assumed
+ * to have used the same, because their sales are not in the stock yet.
+ */
+export function seTermina(s: Saga, azi: string, acopera = 7) {
+  const u = ultima(s), zile = s.zile.filter(z => z.d > plus(u, -14)), folosit = new Map<number, number>();
+  const add = (c: number, q: number) => folosit.set(c, (folosit.get(c) ?? 0) + q);
+  for (const z of zile) for (const [cod, q] of z.p) { const r = s.ret[cod]; if (r?.length) r.forEach(([i, c]) => add(i, c * q)); else add(cod, q); }
+  const trecute = Math.max(0, dist(u, azi) - 1);   // full days without a sales report; today is still ahead
+  return [...folosit].flatMap(([cod, total]) => {
+    const a = s.art[cod];
+    if (!a || a[2] === null) return [];
+    const peZi = total / zile.length, ramas = a[2] - peZi * trecute, lipsa = peZi * acopera - ramas;
+    if (lipsa <= 0) return [];
+    const intreg = !/^(kg|litri|l)$/i.test(a[1]);
+    return [{ cod, nume: a[0], um: a[1].toLowerCase() === 'litri' ? 'l' : a[1].toLowerCase(), stoc: a[2], zile: Math.max(0, Math.floor(ramas / peZi)), cumpara: intreg ? Math.ceil(lipsa) : Math.ceil(lipsa * 10) / 10 }];
+  }).sort((x, y) => x.zile - y.zile || x.nume.localeCompare(y.nume));
+}
+
+/** Closing reports against SAGA: days with sales that never reached SAGA, and days with another total. */
+export function diferenteSaga(s: Saga, r: RaportZi[], azi: string) {
+  const m = new Map(s.zile.map(z => [z.d, z.total])), prima = s.zile[0]?.d ?? '9999';
+  const rap = r.filter(x => x.total > 0 && x.data >= prima && x.data < azi);
+  return {
+    inUrma: s.zile.length ? Math.max(0, dist(ultima(s), azi) - 1) : 0,
+    lipsa: rap.filter(x => !m.has(x.data)).map(x => ({ data: x.data, total: x.total })),
+    altTotal: rap.filter(x => m.has(x.data) && Math.abs(m.get(x.data)! - x.total) >= 1).map(x => ({ data: x.data, raport: x.total, saga: m.get(x.data)! })),
+  };
 }

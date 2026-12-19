@@ -4,9 +4,9 @@ import { AlertTriangle, Check, Clock, FileText, LogOut, Minus, RefreshCw, X } fr
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Card, inputCls } from '../components/ui';
 import { getPanou, loginAdmin, SessionExpired } from '../lib/api';
-import { comparaSaptamani, deComandat, lei, zileContinue, ziScurt } from '../lib/panou';
+import { comparaSaptamani, deComandat, diferenteSaga, lei, produseVandute, seTermina, zileContinue, ziScurt } from '../lib/panou';
 import { go } from '../lib/route';
-import type { PanouDate, Persoana, RaportZi, ZiPanou } from '../lib/types';
+import type { PanouDate, Persoana, RaportZi, Saga, ZiPanou } from '../lib/types';
 
 const KEY = 'craft-echipa-panou';
 const IDLE_MS = 15 * 60_000;   // locks itself, in case it was opened on the shared tablet
@@ -173,6 +173,7 @@ function Cumparat({ p }: { p: PanouDate }) {
   const pierderi = p.rapoarte.slice(-14).flatMap(r => r.pierderi.map(x => ({ data: r.data, x }))).reverse();
   return (
     <div className="space-y-4">
+      {p.saga && p.saga.zile.length > 0 && <SeTermina s={p.saga} azi={p.data} />}
       <Card><Titlu>Scrise de echipă la „De comandat”, ultimele 7 zile</Titlu>
         {l.length ? <ul className="divide-y divide-line">{l.map(x => <li key={x.produs} className="py-2"><b>{x.produs}</b>{x.nota && `: ${x.nota}`}<span className="block text-sm text-muted">{ziScurt(x.data)}{x.ori > 1 && ` · cerut de ${x.ori} ori`}</span></li>)}</ul> : <p className="text-muted">Nimic notat.</p>}
       </Card>
@@ -189,10 +190,50 @@ function Cumparat({ p }: { p: PanouDate }) {
   );
 }
 
+function SeTermina({ s, azi }: { s: Saga; azi: string }) {
+  const l = seTermina(s, azi), u = s.zile[s.zile.length - 1].d;
+  return (
+    <Card><Titlu>De cumpărat pentru următoarele 7 zile</Titlu>
+      {l.length ? <ul className="divide-y divide-line">{l.map(x => (
+        <li key={x.cod} className="flex gap-3 py-2">
+          <span className="min-w-0 flex-1"><b>{x.nume}</b><span className={clsx('block text-sm', x.zile < 2 ? 'font-bold text-clay' : 'text-muted')}>
+            {x.zile === 0 ? 'probabil terminat' : x.zile === 1 ? 'ajunge o zi' : `ajunge ${x.zile} zile`} · în SAGA: {x.stoc.toLocaleString('ro-RO', { maximumFractionDigits: 1 })} {x.um}</span></span>
+          <span className="font-bold whitespace-nowrap">{x.cumpara.toLocaleString('ro-RO')} {x.um}</span>
+        </li>))}</ul> : <p>Stocul din SAGA ajunge pentru 7 zile la toate produsele vândute.</p>}
+      <p className="mt-2 text-sm text-muted">Estimare: stocul din SAGA minus media zilnică din ultimele 14 zile cu vânzări (până pe {ziScurt(u)}), prin rețete. Verifică raftul înainte să comanzi: pierderile și facturile neintrate în SAGA nu se văd aici.</p>
+    </Card>
+  );
+}
+
+function Produse({ p, s }: { p: PanouDate; s: Saga }) {
+  const [n, setN] = useState<7 | 14 | 0>(7), [tot, setTot] = useState(false);
+  const v = produseVandute(s, n), l = tot ? v.produse : v.produse.slice(0, 15), max = v.produse[0]?.buc ?? 1, d = diferenteSaga(s, p.rapoarte, p.data);
+  return (
+    <>
+      {(d.inUrma > 0 || d.lipsa.length > 0 || d.altTotal.length > 0) && (
+        <Card tone="clay"><Titlu>De verificat în SAGA</Titlu>
+          {d.inUrma > 0 && <p>Nicio vânzare în SAGA după {ziScurt(v.panaLa)}: {d.inUrma === 1 ? 'lipsește o zi' : `lipsesc ${d.inUrma} zile`}, dacă a fost deschis.</p>}
+          {d.lipsa.length > 0 && <p>Cu raport de închidere, dar fără vânzări în SAGA: {d.lipsa.map(x => `${ziScurt(x.data)} (${lei(x.total)})`).join(', ')}.</p>}
+          {d.altTotal.length > 0 && <p>Alt total: {d.altTotal.map(x => `${ziScurt(x.data)} (raport ${lei(x.raport)}, SAGA ${lei(x.saga)})`).join(', ')}.</p>}
+        </Card>
+      )}
+      <Card><Titlu>Produse vândute, din SAGA</Titlu>
+        <div className="mb-2 flex gap-2">{([[7, '7 zile'], [14, '14 zile'], [0, 'Tot']] as const).map(([x, t]) => <button key={x} onClick={() => setN(x)} aria-pressed={n === x} className={clsx('min-h-12 rounded-2xl border px-4 font-bold', n === x ? 'border-jungle bg-leaf' : 'border-line bg-card text-muted')}>{t}</button>)}</div>
+        <p className="mb-2 text-sm text-muted">{ziScurt(v.deLa)} – {ziScurt(v.panaLa)}, ultima zi ajunsă în SAGA.</p>
+        <ul>{l.map(x => (
+          <li key={x.cod} className="py-1.5"><div className="flex gap-3"><span className="min-w-0 flex-1 font-bold">{x.nume}</span><span className="tabular-nums whitespace-nowrap"><b>{x.buc.toLocaleString('ro-RO')}</b> <span className="text-muted">· {lei(x.lei)}</span></span></div>
+            <div className="mt-1 h-1.5 rounded-r bg-jungle" style={{ width: `${(x.buc / max) * 100}%` }} aria-hidden /></li>))}</ul>
+        {v.produse.length > 15 && <Button variant="ghost" onClick={() => setTot(!tot)}>{tot ? 'Arată primele 15' : `Arată toate (${v.produse.length})`}</Button>}
+      </Card>
+    </>
+  );
+}
+
 function Vanzari({ p }: { p: PanouDate }) {
   const c = comparaSaptamani(p.rapoarte, p.data);
   const ult = [...p.rapoarte].reverse();
-  if (!ult.length) return <Card>Nu există încă rapoarte de închidere salvate în aplicație.</Card>;
+  const saga = p.saga && p.saga.zile.length > 0 ? <Produse p={p} s={p.saga} /> : null;
+  if (!ult.length) return <div className="space-y-4"><Card>Nu există încă rapoarte de închidere salvate în aplicație.</Card>{saga}</div>;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -202,6 +243,7 @@ function Vanzari({ p }: { p: PanouDate }) {
         <Cifra v={c.acum.bon ? lei(c.acum.bon) : '—'} t="medie pe bon" />
       </div>
       <Card><Titlu>Total pe zi din raportul Z, ultimele 14 zile</Titlu><Grafic r={p.rapoarte} azi={p.data} /></Card>
+      {saga}
       <Card><Titlu>Rapoarte de închidere</Titlu>
         <div className="overflow-x-auto"><table className="w-full text-right text-sm tabular-nums sm:text-base [&_td]:px-1 [&_th]:px-1">
           <thead className="text-muted"><tr><th className="py-2 text-left">Ziua</th><th>Total</th><th>Numerar</th><th>Card</th><th>Diferență</th><th /></tr></thead>
@@ -209,7 +251,7 @@ function Vanzari({ p }: { p: PanouDate }) {
             <tr key={r.data} className="border-t border-line"><td className="py-1 text-left whitespace-nowrap">{ziScurt(r.data)}</td><td className="font-bold">{r.total.toLocaleString('ro-RO')}</td><td>{r.numerar.toLocaleString('ro-RO')}</td><td>{r.card.toLocaleString('ro-RO')}</td><td className={clsx(dif.length > 0 && 'font-bold text-clay')}>{dif.length ? dif.map(x => <span key={x[0]} className="block">{x[0]} {x[1].toLocaleString('ro-RO')}</span>) : '0'}</td><td className="w-11"><Pdf url={r.pdf} /></td></tr>); })}</tbody>
         </table></div>
       </Card>
-      <p className="text-sm text-muted">Cifrele sunt cele scrise de echipă în raportul de închidere, nu cele din SAGA. Vânzările pe produs nu sunt încă aici.</p>
+      <p className="text-sm text-muted">Totalurile pe zi sunt cele scrise de echipă în raportul de închidere. Produsele vândute vin din SAGA.</p>
     </div>
   );
 }

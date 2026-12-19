@@ -140,11 +140,20 @@ export const RaportZi = z.object({
   difCard: z.number(), difNumerar: z.number(), pierderi: z.array(z.array(z.string())), deComandat: z.array(z.array(z.string())), pdf: z.string(),
 });
 export type RaportZi = z.infer<typeof RaportZi>;
+/** Sales per product from SAGA. `art`: code → name, unit, stock (null = not a stock item); `ret`: product → ingredients. */
+export const Saga = z.object({
+  generat: z.string(),
+  zile: z.array(z.object({ d: z.string(), bonuri: z.number(), total: z.number(), p: z.array(z.tuple([z.number(), z.number(), z.number()])) })),
+  art: z.record(z.tuple([z.string(), z.string(), z.number().nullable()])),
+  ret: z.record(z.array(z.tuple([z.number(), z.number()]))),
+});
+export type Saga = z.infer<typeof Saga>;
 export const PanouDate = z.object({
   data: z.string(), ora: z.string(), avatare: z.array(Avatar), zile: z.array(ZiPanou),
   echipa7: z.array(Persoana), echipa30: z.array(Persoana), rapoarte: z.array(RaportZi),
   inventar: z.object({ data: z.string(), avatar: z.string(), pdf: z.string(), numarate: z.number(),
     putine: z.array(z.object({ nume: z.string(), grupa: z.string(), total: z.number(), um: z.string() })) }).nullable(),
+  saga: Saga.nullable().optional(),
 });
 export type PanouDate = z.infer<typeof PanouDate>;
 

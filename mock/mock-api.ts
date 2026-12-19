@@ -1,7 +1,7 @@
 // Dev-only stand-in for the Apps Script backend (npm run dev). Never part of the build.
 // It serves the real content from ../backend/continut.json when that file exists locally,
 // so the public repository never contains the team manual or the checklists.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -80,7 +80,10 @@ function demo(today: string): Row[] {
 function panou(rows: Row[], today: string, now: string) {
   const src = ['Scor.gs', 'Admin.gs'].map(f => readFileSync(resolve(__dirname, '../../backend', f), 'utf8')).join('\n');
   const U = { formatString: (_f: string, h: number, m: number) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}` };
-  return new Function('rows', 'azi', 'ora', 'AVATARE', 'Utilities', 'TZ', src + '\nreturn panouAdmin();')(() => [...demo(today), ...rows], () => today, () => now, AVATARE, U, 'Europe/Bucharest');
+  const dir = resolve(__dirname, '../../vanzari_saga');
+  const files = (existsSync(dir) ? readdirSync(dir) : []).map(n => ({ getName: () => n, getBlob: () => ({ getDataAsString: () => readFileSync(resolve(dir, n), 'utf8') }) }));
+  const drive = { getFolderById: () => ({ searchFiles: () => { const l = [...files]; return { hasNext: () => l.length > 0, next: () => l.shift() }; } }) };
+  return new Function('rows', 'azi', 'ora', 'AVATARE', 'Utilities', 'TZ', 'DriveApp', 'props', src + '\nreturn panouAdmin();')(() => [...demo(today), ...rows], () => today, () => now, AVATARE, U, 'Europe/Bucharest', drive, () => ({ getProperty: () => 'x' }));
 }
 
 export function mockApi(): Plugin {

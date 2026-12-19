@@ -24,8 +24,24 @@ export function calculeaza(v: Valori) {
     dif_card: r2(C - B),
     dif_numerar: r2(N + P - F - A),
     plic: r2(N - num(v.fond_ramas)),
-    z_ok: Math.abs(num(v.z_total) - (A + B)) < 0.005,
+    dif_z: r2(num(v.z_total) - (A + B)),
   };
+}
+
+const SUMA = /^\d+([.,]\d{1,2})?$/;   // "1.250" is refused: it would be read as 1.25
+const OBLIGATORII = ['z_nr', 'z_total', 'z_numerar', 'z_card', 'pos_total', 'fond_start', 'numerar', 'fond_ramas'];
+const OPTIONALE = ['bonuri', 'x_dimineata', 'plati'];
+
+/** What is wrong with each field of the closing report; empty = it can be sent. */
+export function greseliRaport(v: Valori): Record<string, string> {
+  const g: Record<string, string> = {};
+  for (const k of [...OBLIGATORII, ...OPTIONALE]) {
+    const x = (v[k] ?? '').trim();
+    if (!x) { if (OBLIGATORII.includes(k)) g[k] = 'Lipsește. Dacă e zero, scrie 0.'; continue; }
+    if (k === 'z_nr' || k === 'bonuri') { if (!/^\d+$/.test(x)) g[k] = 'Doar cifre.'; }
+    else if (!SUMA.test(x)) g[k] = 'Scrie suma fără punct la mii, de exemplu 1250,50.';
+  }
+  return g;
 }
 
 /** Temperature check against the limits of the DSP register. */

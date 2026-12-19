@@ -69,7 +69,7 @@ function demo(today: string): Row[] {
         const z = 420 + ((n * n * 37) % 380);
         add(a, s.tip, s.titlu ?? s.nume, hm(late ? s.pana + 20 : s.pana - 15), '', dif ? 'diferență numerar -12 lei' : '', s.tip !== 'raport' ? {} : {
           valori: { z_total: String(z), z_numerar: String(Math.round(z * 0.3)), z_card: String(z - Math.round(z * 0.3)), bonuri: String(Math.round(z / 21)), copii_loc_joaca: '9' },
-          dif_card: 0, dif_numerar: dif ? -12 : 0,
+          dif_card: 0, dif_numerar: dif ? -12 : 0, explicatie: dif ? 'Am dat restul greșit la o comandă' : '',
           pierderi: n % 3 === 0 ? [['Produs demo', '2', 'expirat']] : [], de_comandat: n > -5 ? [['Produs demo ' + -n, '1 din 6']] : [],
         });
       });
@@ -83,7 +83,7 @@ function panou(rows: Row[], today: string, now: string) {
   const dir = resolve(__dirname, '../../vanzari_saga');
   const files = (existsSync(dir) ? readdirSync(dir) : []).map(n => ({ getName: () => n, getBlob: () => ({ getDataAsString: () => readFileSync(resolve(dir, n), 'utf8') }) }));
   const drive = { getFolderById: () => ({ searchFiles: () => { const l = [...files]; return { hasNext: () => l.length > 0, next: () => l.shift() }; } }) };
-  return new Function('rows', 'azi', 'ora', 'AVATARE', 'Utilities', 'TZ', 'DriveApp', 'props', src + '\nreturn panouAdmin();')(() => [...demo(today), ...rows], () => today, () => now, AVATARE, U, 'Europe/Bucharest', drive, () => ({ getProperty: () => 'x' }));
+  return new Function('rows', 'azi', 'ora', 'AVATARE', 'Utilities', 'TZ', 'DriveApp', 'props', 'clip', src + '\nreturn panouAdmin();')(() => [...demo(today), ...rows], () => today, () => now, AVATARE, U, 'Europe/Bucharest', drive, () => ({ getProperty: () => 'x' }), (v: unknown, n = 500) => String(v ?? '').slice(0, n));
 }
 
 export function mockApi(): Plugin {
@@ -103,7 +103,7 @@ export function mockApi(): Plugin {
           const d = JSON.parse(body || '{}');
           const send = (o: unknown) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
           setTimeout(() => {
-            if (d.action === 'avatare') return send({ ok: true, avatare: AVATARE.filter(a => a.id !== 'papagal') });
+            if (d.action === 'avatare') return send({ ok: true, avatare: AVATARE });
             if (d.action === 'program') return send(program('programPublic', d.saptamani));
             if (d.action === 'admin_login') return d.pin === '258000' ? send({ ok: true, token: `admin.${today()}.x` }) : send({ ok: false, error: 'PIN greșit' });
             if (d.action === 'admin_panou') {

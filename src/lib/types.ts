@@ -137,7 +137,7 @@ export const ZiPanou = z.object({
 export type ZiPanou = z.infer<typeof ZiPanou>;
 export const RaportZi = z.object({
   data: z.string(), total: z.number(), numerar: z.number(), card: z.number(), bonuri: z.number(), copii: z.number(),
-  difCard: z.number(), difNumerar: z.number(), pierderi: z.array(z.array(z.string())), deComandat: z.array(z.array(z.string())), pdf: z.string(),
+  difCard: z.number(), difNumerar: z.number(), difZ: z.number().optional().default(0), explicatie: z.string().optional().default(''), pierderi: z.array(z.array(z.string())), deComandat: z.array(z.array(z.string())), pdf: z.string(),
 });
 export type RaportZi = z.infer<typeof RaportZi>;
 /** Sales per product from SAGA. `art`: code → name, unit, stock (null = not a stock item); `ret`: product → ingredients. */

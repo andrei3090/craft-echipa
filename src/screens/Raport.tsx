@@ -3,7 +3,7 @@ import { Camera, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card, CheckRow, Field, PageTitle, SaveBar, inputCls } from '../components/ui';
-import { calculeaza, totalBancnote } from '../lib/calc';
+import { calculeaza, greseliRaport, totalBancnote } from '../lib/calc';
 import { photoToBase64 } from '../lib/image';
 import { go } from '../lib/route';
 import { azi, newId, useDraft } from '../lib/session';
@@ -17,6 +17,7 @@ type Draft = {
   tabele: Record<string, string[][]>;
   copii: string;
   probleme: string;
+  explicatie?: string;
   verificari: Record<string, boolean>;
 };
 const CALC = new Set(['dif_card', 'dif_numerar', 'plic']);
@@ -34,24 +35,28 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
 
   const calc = calculeaza(d.v);
   const numarat = totalBancnote(d.bancnote);
-  const set = (k: string, val: string) => setD(p => ({ ...p, v: { ...p.v, [k]: val.replace(/[^\d,.\-]/g, '') } }));
-  const required = ['z_nr', 'z_total', 'z_numerar', 'z_card', 'pos_total', 'numerar'];
-  const lipsa = required.filter(k => !(d.v[k] ?? '').trim());
+  const set = (k: string, val: string) => setD(p => ({ ...p, v: { ...p.v, [k]: val.replace(/[^\d,.]/g, '') } }));
+  const greseli = greseliRaport(d.v), gata = Object.keys(greseli).length === 0;
+  const eticheta = Object.fromEntries([...r.campuri_casa, ...r.campuri_card, ...r.campuri_numerar].map(([l, , k]) => [k, l]));
+  // differences count only once every amount is written, otherwise a half-filled form looks wrong
+  const diferente = gata ? ([['Z față de numerar + card', calc.dif_z], ['Card', calc.dif_card], ['Numerar', calc.dif_numerar]] as const).filter(x => x[1] !== 0) : [];
+  const explicatie = (d.explicatie ?? '').trim(), faraExplicatie = diferente.length > 0 && explicatie.length < 10;
 
   const field = ([label, unit, key]: [string, string, string]) => {
     if (CALC.has(key)) {
       const val = calc[key as 'dif_card' | 'dif_numerar' | 'plic'];
-      const bad = key !== 'plic' && val !== 0;
+      const bad = gata && key !== 'plic' && val !== 0;
       return (
-        <div key={key} className={clsx('flex items-center justify-between rounded-2xl px-4 py-3 font-bold', bad ? 'bg-clay-soft text-clay' : 'bg-leaf text-jungle-dark')}>
-          <span>{label}</span><span className="text-xl">{val.toFixed(2)} lei</span>
+        <div key={key} className={clsx('flex items-center justify-between gap-3 rounded-2xl px-4 py-3 font-bold', bad ? 'bg-clay-soft text-clay' : 'bg-leaf text-jungle-dark')}>
+          <span>{label}</span><span className="text-xl whitespace-nowrap">{gata ? `${val.toFixed(2)} lei` : '—'}</span>
         </div>
       );
     }
     return (
       <Field key={key} label={label} hint={unit && unit !== 'lei' ? unit : undefined}>
         <input inputMode="decimal" value={d.v[key] ?? ''} onChange={e => set(key, e.target.value)}
-          className={clsx(inputCls, tried && required.includes(key) && !(d.v[key] ?? '').trim() && 'border-clay')} />
+          aria-invalid={(tried || !!d.v[key]) && !!greseli[key]} className={clsx(inputCls, (tried || d.v[key]) && greseli[key] && 'border-clay')} />
+        {(tried || d.v[key]) && greseli[key] && <span className="mt-1 block text-sm font-bold text-clay">{greseli[key]}</span>}
       </Field>
     );
   };
@@ -98,14 +103,14 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
 
   const submit = async () => {
     setTried(true);
-    if (lipsa.length) { toast.error('Completează câmpurile marcate cu roșu.'); return; }
-    const etichete = Object.fromEntries([...r.campuri_casa, ...r.campuri_card, ...r.campuri_numerar].map(([l, , k]) => [k, l]));
+    if (!gata) { toast.error(`De completat: ${Object.keys(greseli).map(k => eticheta[k] ?? k).join(', ')}.`); return; }
+    if (faraExplicatie) { toast.error('Scrie pe scurt de ce nu iese suma.'); document.getElementById('explicatie')?.focus(); return; }
     const ok = await save({
       id: newId('raport'), tip: 'raport', titlu: 'Raport de închidere',
       continut: {
         valori: { ...d.v, ...Object.fromEntries([...CALC].map(k => [k, String(calc[k as keyof typeof calc])])), bancnote_total: String(numarat), copii_loc_joaca: d.copii },
-        etichete: { ...etichete, bancnote_total: 'Numerar din numărătoarea bancnotelor', copii_loc_joaca: r.copii_loc_joaca },
-        dif_card: calc.dif_card, dif_numerar: calc.dif_numerar,
+        etichete: { ...eticheta, bancnote_total: 'Numerar din numărătoarea bancnotelor', copii_loc_joaca: r.copii_loc_joaca },
+        dif_z: calc.dif_z, dif_card: calc.dif_card, dif_numerar: calc.dif_numerar, explicatie: diferente.length ? explicatie : '',
         bancnote: d.bancnote,
         pierderi: (d.tabele.pierderi ?? []), de_comandat: (d.tabele.de_comandat ?? []), petreceri: (d.tabele.petreceri ?? []),
         probleme: d.probleme.trim(),
@@ -122,7 +127,7 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
       {sv && <Card tone="leaf">Trimis azi de {av(sv.avatar).emoji} {av(sv.avatar).nume} la {sv.ora}.</Card>}
 
       <Card><h2 className="mb-3 font-extrabold">Casa de marcat (raport Z)</h2><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{r.campuri_casa.map(field)}</div>
-        {!calc.z_ok && d.v.z_total && <p className="mt-3 font-bold text-clay">Numerar + card nu dă totalul Z. Verifică cifrele.</p>}</Card>
+        {gata && calc.dif_z !== 0 && <p className="mt-3 font-bold text-clay">Numerar + card nu dă totalul Z. Verifică cifrele.</p>}</Card>
       <Card><h2 className="mb-3 font-extrabold">Card</h2><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{r.campuri_card.map(field)}</div></Card>
 
       <Card>
@@ -142,6 +147,16 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
       </Card>
 
       <Card><h2 className="mb-3 font-extrabold">Numerar</h2><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{r.campuri_numerar.map(field)}</div></Card>
+
+      {gata && (diferente.length === 0
+        ? <Card tone="leaf"><p className="font-extrabold text-jungle-dark">Casa iese la leu. Bravo!</p></Card>
+        : <Card tone="clay">
+            <h2 className="mb-2 font-extrabold text-clay">Nu iese</h2>
+            <ul className="mb-3">{diferente.map(([n, x]) => <li key={n}>{n}: <b>{x > 0 ? `${x.toFixed(2)} lei în plus` : `${Math.abs(x).toFixed(2)} lei lipsă`}</b></li>)}</ul>
+            <Field label="Ce crezi că s-a întâmplat?" hint="Mai numără o dată. Dacă tot nu iese, scrie aici; fără explicație raportul nu se trimite.">
+              <textarea id="explicatie" rows={2} value={d.explicatie ?? ''} onChange={e => setD(p => ({ ...p, explicatie: e.target.value }))} className={clsx(inputCls, tried && faraExplicatie && 'border-clay')} />
+            </Field>
+          </Card>)}
 
       {table('pierderi', 'Pierderi (aruncate)')}
       {table('de_comandat', 'De comandat')}
@@ -180,7 +195,7 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
       </Card>
 
       <SaveBar>
-        {(calc.dif_card !== 0 || calc.dif_numerar !== 0) && <span className="mr-auto font-bold text-clay">Există diferențe. Mai numără o dată; dacă rămân, salvează și sună-l pe Andrei.</span>}
+        {diferente.length > 0 && <span className="mr-auto font-bold text-clay">{faraExplicatie ? 'Nu iese suma: scrie explicația.' : 'Nu iese suma. După ce trimiți, anunță administratorul.'}</span>}
         <Button onClick={submit} busy={busy || poze.some(p => !p.b64)}>Trimite raportul</Button>
       </SaveBar>
     </div>

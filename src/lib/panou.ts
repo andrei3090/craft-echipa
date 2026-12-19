@@ -89,3 +89,20 @@ export function diferenteSaga(s: Saga, r: RaportZi[], azi: string) {
     altTotal: rap.filter(x => m.has(x.data) && Math.abs(m.get(x.data)! - x.total) >= 1).map(x => ({ data: x.data, raport: x.total, saga: m.get(x.data)! })),
   };
 }
+
+export type Inchidere = { data: string; fel: 'lipsă' | 'fără sume' | 'diferență'; text: string };
+/**
+ * Closings of the last `n` days that need the owner's attention, newest first. A day counts as open when SAGA
+ * has sales for it or the team saved something that day. Today counts only after 21:15, when the report is due.
+ */
+export function inchideriDeVerificat(s: Saga | null | undefined, zile: string[], r: RaportZi[], azi: string, ora: string, n = 14): Inchidere[] {
+  const rap = new Map(r.map(x => [x.data, x])), dif = (nume: string, x: number) => (x ? [`${nume} ${x > 0 ? '+' : ''}${x.toLocaleString('ro-RO')} lei`] : []);
+  const toate = new Set([...(s?.zile ?? []).filter(z => z.total > 0).map(z => z.d), ...zile, ...rap.keys()]);
+  return [...toate].filter(d => d > plus(azi, -n) && (d < azi || (d === azi && (ora >= '21:15' || rap.has(d))))).sort().reverse().flatMap((data): Inchidere[] => {
+    const x = rap.get(data);
+    if (!x) return [{ data, fel: 'lipsă', text: 'nu există raport de închidere' }];
+    if (!x.total) return [{ data, fel: 'fără sume', text: 'raport trimis fără sume' }];
+    const d = [...dif('Z', x.difZ), ...dif('card', x.difCard), ...dif('numerar', x.difNumerar)];
+    return d.length ? [{ data, fel: 'diferență', text: d.join(', ') + (x.explicatie ? `. „${x.explicatie}”` : '. Fără explicație.') }] : [];
+  });
+}

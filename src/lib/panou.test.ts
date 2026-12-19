@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { comparaSaptamani, deComandat, diferenteSaga, produseVandute, seTermina, vanzariPeZi, zileContinue } from './panou';
+import { comparaSaptamani, deComandat, diferenteSaga, produseVandute, seTermina, vanzariPeZi, zileContinue, inchideriDeVerificat } from './panou';
 import type { RaportZi, Saga } from './types';
 
-const z = (data: string, total: number, deCom: string[][] = []): RaportZi => ({ data, total, numerar: 0, card: 0, bonuri: 10, copii: 0, difCard: 0, difNumerar: 0, pierderi: [], deComandat: deCom, pdf: '' });
+const z = (data: string, total: number, deCom: string[][] = []): RaportZi => ({ data, total, numerar: 0, card: 0, bonuri: 10, copii: 0, difCard: 0, difNumerar: 0, difZ: 0, explicatie: '', pierderi: [], deComandat: deCom, pdf: '' });
 
 describe('owner dashboard', () => {
   it('compares averages per reported day and leaves today out', () => {
@@ -57,5 +57,19 @@ describe('sales per product', () => {
   });
   it('does not count a report without an amount as a day with sales', () => {
     expect(comparaSaptamani([z('2026-12-17', 0), z('2026-12-18', 100)], '2026-12-19').acum).toMatchObject({ zile: 1, medie: 100 });
+  });
+});
+
+describe('closings to check', () => {
+  const rap = (data: string, o = {}) => ({ data, total: 100, numerar: 50, card: 50, bonuri: 5, copii: 0, difCard: 0, difNumerar: 0, difZ: 0, explicatie: '', pierderi: [], deComandat: [], pdf: '', ...o });
+  const saga = { generat: '', art: {}, ret: {}, zile: [{ d: '2026-12-17', bonuri: 3, total: 183, p: [] }] };
+  it('finds missing, empty and unbalanced reports, newest first', () => {
+    const r = [rap('2026-12-14'), rap('2026-12-15', { total: 0 }), rap('2026-12-16', { difNumerar: -12, explicatie: 'rest greșit' })];
+    expect(inchideriDeVerificat(saga, ['2026-12-18', '2026-12-19'], r, '2026-12-19', '20:00').map(x => [x.data, x.fel]))
+      .toEqual([['2026-12-18', 'lipsă'], ['2026-12-17', 'lipsă'], ['2026-12-16', 'diferență'], ['2026-12-15', 'fără sume']]);
+  });
+  it('asks for today only after the deadline, and ignores closed days', () => {
+    expect(inchideriDeVerificat(null, ['2026-12-19'], [], '2026-12-19', '21:14')).toEqual([]);
+    expect(inchideriDeVerificat(null, ['2026-12-19'], [], '2026-12-19', '21:15')).toHaveLength(1);
   });
 });

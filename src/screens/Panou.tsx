@@ -4,9 +4,9 @@ import { AlertTriangle, Check, Clock, FileText, LogOut, Minus, RefreshCw, X } fr
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Card, inputCls } from '../components/ui';
 import { getPanou, loginAdmin, SessionExpired } from '../lib/api';
-import { comparaSaptamani, deComandat, diferenteSaga, lei, produseVandute, seTermina, zileContinue, ziScurt } from '../lib/panou';
+import { comparaSaptamani, deComandat, diferenteSaga, lei, produseVandute, seTermina, vanzariPeZi, zileContinue, ziScurt, type ZiVanzari } from '../lib/panou';
 import { go } from '../lib/route';
-import type { PanouDate, Persoana, RaportZi, Saga, ZiPanou } from '../lib/types';
+import type { PanouDate, Persoana, Saga, ZiPanou } from '../lib/types';
 
 const KEY = 'craft-echipa-panou';
 const IDLE_MS = 15 * 60_000;   // locks itself, in case it was opened on the shared tablet
@@ -230,42 +230,57 @@ function Produse({ p, s }: { p: PanouDate; s: Saga }) {
 }
 
 function Vanzari({ p }: { p: PanouDate }) {
-  const c = comparaSaptamani(p.rapoarte, p.data);
-  const ult = [...p.rapoarte].reverse();
+  const v = vanzariPeZi(p.saga, p.rapoarte), c = comparaSaptamani(v, p.data), ult = [...v].reverse();
   const saga = p.saga && p.saga.zile.length > 0 ? <Produse p={p} s={p.saga} /> : null;
-  if (!ult.length) return <div className="space-y-4"><Card>Nu există încă rapoarte de închidere salvate în aplicație.</Card>{saga}</div>;
+  if (!ult.length) return <Card>Nu există încă vânzări din SAGA sau rapoarte de închidere.</Card>;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Cifra v={lei(c.acum.total)} t={`ultimele 7 zile (${c.acum.zile} cu raport)`} />
+        <Cifra v={lei(c.acum.total)} t={`ultimele 7 zile (${c.acum.zile} cu vânzări)`} />
         <Cifra v={lei(c.acum.medie)} t="medie pe zi" />
         <Cifra v={c.procent === null ? '—' : `${c.procent > 0 ? '+' : ''}${c.procent}%`} t="media față de cele 7 zile dinainte" />
         <Cifra v={c.acum.bon ? lei(c.acum.bon) : '—'} t="medie pe bon" />
       </div>
-      <Card><Titlu>Total pe zi din raportul Z, ultimele 14 zile</Titlu><Grafic r={p.rapoarte} azi={p.data} /></Card>
-      {saga}
-      <Card><Titlu>Rapoarte de închidere</Titlu>
-        <div className="overflow-x-auto"><table className="w-full text-right text-sm tabular-nums sm:text-base [&_td]:px-1 [&_th]:px-1">
-          <thead className="text-muted"><tr><th className="py-2 text-left">Ziua</th><th>Total</th><th>Numerar</th><th>Card</th><th>Diferență</th><th /></tr></thead>
-          <tbody>{ult.map(r => { const dif = ([['card', r.difCard], ['numerar', r.difNumerar]] as const).filter(x => x[1] !== 0); return (
-            <tr key={r.data} className="border-t border-line"><td className="py-1 text-left whitespace-nowrap">{ziScurt(r.data)}</td><td className="font-bold">{r.total.toLocaleString('ro-RO')}</td><td>{r.numerar.toLocaleString('ro-RO')}</td><td>{r.card.toLocaleString('ro-RO')}</td><td className={clsx(dif.length > 0 && 'font-bold text-clay')}>{dif.length ? dif.map(x => <span key={x[0]} className="block">{x[0]} {x[1].toLocaleString('ro-RO')}</span>) : '0'}</td><td className="w-11"><Pdf url={r.pdf} /></td></tr>); })}</tbody>
-        </table></div>
+      <Card><Titlu>Total pe zi, ultimele 14 zile</Titlu><Grafic r={v.filter(x => x.total > 0)} azi={p.data} /></Card>
+      <Card><Titlu>SAGA și raportul de închidere, pe zile</Titlu>
+        <table className="w-full text-right text-sm tabular-nums sm:text-base [&_td]:px-1 [&_th]:px-1">
+          <thead className="text-muted"><tr><th className="py-2 text-left">Ziua</th><th>SAGA</th><th>Raport</th><th>Diferență</th><th /></tr></thead>
+          <tbody>{ult.map(z => <RandZi key={z.data} z={z} azi={p.data} />)}</tbody>
+        </table>
       </Card>
-      <p className="text-sm text-muted">Totalurile pe zi sunt cele scrise de echipă în raportul de închidere. Produsele vândute vin din SAGA.</p>
+      {saga}
+      <p className="text-sm text-muted">Totalul pe zi vine din SAGA. Dacă ziua nu a ajuns încă acolo, se folosește suma din raportul de închidere.</p>
     </div>
   );
 }
 
-function Grafic({ r, azi }: { r: RaportZi[]; azi: string }) {
+function RandZi({ z, azi }: { z: ZiVanzari; azi: string }) {
+  const r = z.raport, scris = r && r.total > 0, nr = (n: number) => n.toLocaleString('ro-RO');
+  const dif = z.saga !== null && scris && z.data !== azi ? Math.round((r.total - z.saga) * 100) / 100 : null;
+  const casa = r ? ([['card', r.difCard], ['numerar', r.difNumerar]] as const).filter(x => x[1] !== 0) : [];
+  return (
+    <tr className="border-t border-line">
+      <td className="py-1.5 text-left"><span className="whitespace-nowrap">{ziScurt(z.data)}{z.data === azi && ' (azi)'}</span>
+        {scris && <span className="block text-xs text-muted">numerar {nr(r.numerar)} · card {nr(r.card)}</span>}
+        {casa.length > 0 && <span className="block text-xs font-bold text-clay">la casă: {casa.map(x => `${x[0]} ${nr(x[1])}`).join(', ')}</span>}</td>
+      <td className="font-bold">{z.saga === null ? <span className="font-normal text-muted">lipsește</span> : nr(z.saga)}</td>
+      <td>{scris ? nr(r.total) : <span className="text-muted">{r ? 'fără sumă' : '–'}</span>}</td>
+      <td className={clsx(dif && 'font-bold text-clay')}>{dif === null ? '' : dif > 0 ? `+${nr(dif)}` : nr(dif)}</td>
+      <td className="w-11">{r && <Pdf url={r.pdf} />}</td>
+    </tr>
+  );
+}
+
+function Grafic({ r, azi }: { r: ZiVanzari[]; azi: string }) {
   const z = zileContinue(r, azi, 14), [sel, setSel] = useState<string | null>(null);
   const max = Math.max(1, ...z.map(x => x.r?.total ?? 0)), best = z.find(x => x.r?.total === max)?.data;
   const s = z.find(x => x.data === sel);
   return (
     <div onPointerLeave={() => setSel(null)}>
-      <p className="mb-2 min-h-6 text-sm" aria-live="polite">{s ? <><b>{ziScurt(s.data)}</b>: {s.r ? `${lei(s.r.total)}, ${s.r.bonuri} bonuri` : 'fără raport'}</> : <span className="text-muted">Atinge o zi pentru detalii.</span>}</p>
+      <p className="mb-2 min-h-6 text-sm" aria-live="polite">{s ? <><b>{ziScurt(s.data)}</b>: {s.r ? `${lei(s.r.total)}, ${s.r.bonuri} bonuri${s.r.saga === null ? ' (din raport)' : ''}` : 'fără vânzări'}</> : <span className="text-muted">Atinge o zi pentru detalii.</span>}</p>
       <div className="flex h-44 items-stretch border-b border-line">
         {z.map(x => (
-          <button key={x.data} onPointerEnter={() => setSel(x.data)} onFocus={() => setSel(x.data)} onClick={() => setSel(x.data)} aria-label={`${ziScurt(x.data)}: ${x.r ? lei(x.r.total) : 'fără raport'}`}
+          <button key={x.data} onPointerEnter={() => setSel(x.data)} onFocus={() => setSel(x.data)} onClick={() => setSel(x.data)} aria-label={`${ziScurt(x.data)}: ${x.r ? lei(x.r.total) : 'fără vânzări'}`}
             className="flex min-w-0 flex-1 flex-col items-center justify-end">
             {x.r && x.data === best && <span className="text-xs font-bold whitespace-nowrap">{x.r.total.toLocaleString('ro-RO', { maximumFractionDigits: 0 })}</span>}
             {x.r ? <span className={clsx('w-[calc(100%-4px)] max-w-6 rounded-t bg-jungle', sel && sel !== x.data && 'opacity-50')} style={{ height: `${(x.r.total / max) * 85}%` }} /> : <span className="pb-1 text-xs text-muted">–</span>}

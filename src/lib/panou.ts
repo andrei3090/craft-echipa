@@ -5,11 +5,21 @@ export const ziScurt = (d: string) => `${ZI[new Date(d + 'T12:00:00Z').getUTCDay
 export const lei = (n: number) => n.toLocaleString('ro-RO', { maximumFractionDigits: 0 }) + ' lei';
 const plus = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
+export type ZiVanzari = { data: string; total: number; bonuri: number; saga: number | null; raport: RaportZi | null };
+
+/** One line per day: the total comes from SAGA, and from the closing report only when SAGA does not have the day yet. */
+export function vanzariPeZi(s: Saga | null | undefined, r: RaportZi[]): ZiVanzari[] {
+  const m = new Map<string, ZiVanzari>(r.map(x => [x.data, { data: x.data, total: x.total, bonuri: x.bonuri, saga: null, raport: x }]));
+  for (const z of s?.zile ?? []) m.set(z.d, { data: z.d, total: z.total, bonuri: z.bonuri, saga: z.total, raport: m.get(z.d)?.raport ?? null });
+  return [...m.values()].sort((a, b) => a.data.localeCompare(b.data));
+}
+
 /**
- * The last 7 days before today against the 7 before them, per day with a report: a day without a
- * closing report (closed, or not filled in) must not look like a day with zero sales.
+ * The last 7 days before today against the 7 before them, per day with sales: a day without
+ * sales data (closed, or not filled in) must not look like a day with zero sales.
  */
-export function comparaSaptamani(r: RaportZi[], azi: string) {
+export function comparaSaptamani(v: { data: string; total: number; bonuri: number }[], azi: string) {
+  const r = v.filter(x => x.total > 0);
   const per = (de: string, pana: string) => {
     const z = r.filter(x => x.data >= de && x.data <= pana);
     const total = z.reduce((s, x) => s + x.total, 0), bonuri = z.reduce((s, x) => s + x.bonuri, 0);
@@ -19,8 +29,8 @@ export function comparaSaptamani(r: RaportZi[], azi: string) {
   return { acum, inainte, procent: acum.zile && inainte.medie ? Math.round((acum.medie / inainte.medie - 1) * 100) : null };
 }
 
-/** Every calendar day of the period, with the report or null. */
-export function zileContinue(r: RaportZi[], azi: string, n: number) {
+/** Every calendar day of the period, with its data or null. */
+export function zileContinue<T extends { data: string }>(r: T[], azi: string, n: number) {
   const m = new Map(r.map(x => [x.data, x]));
   return Array.from({ length: n }, (_, i) => plus(azi, i - n + 1)).map(data => ({ data, r: m.get(data) ?? null }));
 }

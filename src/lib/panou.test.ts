@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { comparaSaptamani, deComandat, diferenteSaga, produseVandute, seTermina, zileContinue } from './panou';
+import { comparaSaptamani, deComandat, diferenteSaga, produseVandute, seTermina, vanzariPeZi, zileContinue } from './panou';
 import type { RaportZi, Saga } from './types';
 
 const z = (data: string, total: number, deCom: string[][] = []): RaportZi => ({ data, total, numerar: 0, card: 0, bonuri: 10, copii: 0, difCard: 0, difNumerar: 0, pierderi: [], deComandat: deCom, pdf: '' });
@@ -47,5 +47,15 @@ describe('sales per product', () => {
     expect(diferenteSaga(s, [z('2026-11-20', 5), z('2026-12-14', 40), z('2026-12-15', 35), z('2026-12-16', 70), z('2026-12-19', 9)], '2026-12-19')).toEqual({
       inUrma: 3, lipsa: [{ data: '2026-12-16', total: 70 }], altTotal: [{ data: '2026-12-15', raport: 35, saga: 30 }],
     });
+  });
+  it('takes the day total from SAGA and keeps the report beside it', () => {
+    const v = vanzariPeZi(s, [z('2026-12-14', 0), z('2026-12-15', 35), z('2026-12-16', 70)]);
+    expect(v.map(x => [x.data, x.total, x.saga, x.raport?.total ?? null])).toEqual([
+      ['2026-12-01', 99, 99, null], ['2026-12-14', 40, 40, 0], ['2026-12-15', 30, 30, 35], ['2026-12-16', 70, null, 70],
+    ]);
+    expect(vanzariPeZi(null, [z('2026-12-16', 70)])).toHaveLength(1);
+  });
+  it('does not count a report without an amount as a day with sales', () => {
+    expect(comparaSaptamani([z('2026-12-17', 0), z('2026-12-18', 100)], '2026-12-19').acum).toMatchObject({ zile: 1, medie: 100 });
   });
 });

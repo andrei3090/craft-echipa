@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculeaza, greseliRaport, inAfaraLimitei, num, textLimita, totalBancnote } from './calc';
+import { calculeaza, greseliRaport, inAfaraLimitei, num, temperaturaValida, textLimita, totalBancnote } from './calc';
 
 describe('closing report', () => {
   it('balances when cash and card match', () => {
@@ -38,6 +38,10 @@ describe('temperatures', () => {
     expect(inAfaraLimitei('-15', null, -18)).toBe(true);
     expect(inAfaraLimitei('-20', null, -18)).toBe(false);
     expect(inAfaraLimitei('', 0, 4)).toBe(false);
+  });
+  it('does not take a lone dot or minus for 0 degrees', () => {
+    expect(['3', '-18', '3,5', '-18.5'].every(temperaturaValida)).toBe(true);
+    expect(['', '.', '-', ',', '-.', '3-', '1.2.3'].some(temperaturaValida)).toBe(false);
   });
   it('writes limits the way the register does', () => {
     expect(textLimita(2, 8)).toBe('+2 … +8 °C');

@@ -16,6 +16,7 @@ describe('weekly stock count', () => {
   it('tells "none left" apart from "not counted"', () => {
     expect(numarat(undefined)).toBe(false);
     expect(numarat({ a: '', b: '' })).toBe(false);
+    expect(numarat({ a: ',' })).toBe(false);
     expect(numarat({ a: '0' })).toBe(true);
     expect(numarat({ b: '3' })).toBe(true);
   });

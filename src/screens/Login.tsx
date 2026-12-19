@@ -58,6 +58,7 @@ function PinPad({ avatar, onBack }: { avatar: Avatar; onBack: () => void }) {
     login(avatar.id, pin)
       .then(async r => {
         await retoken(avatar.id, r.token);
+        go('azi');   // not the page the previous colleague left open
         signIn({ avatar, token: r.token, data: r.data });
         retry();
       })

@@ -3,8 +3,8 @@ import type { ProdusInventar } from './types';
 
 export type Numaratoare = Record<string, string>;   // field id -> what she typed
 
-/** Counted = at least one field filled in. Zero is a count, an empty field is not. */
-export const numarat = (v: Numaratoare | undefined): boolean => !!v && Object.values(v).some(x => x.trim() !== '');
+/** Counted = at least one field filled in. Zero is a count, an empty field or a lone comma is not. */
+export const numarat = (v: Numaratoare | undefined): boolean => !!v && Object.values(v).some(x => /\d/.test(x));
 
 /** Total in the stock unit (pieces, kg, litres), with 3 decimals like the stock ledger. */
 export const totalProdus = (p: ProdusInventar, v: Numaratoare | undefined): number =>

@@ -44,9 +44,12 @@ export function greseliRaport(v: Valori): Record<string, string> {
   return g;
 }
 
+/** A real reading: digits, one optional sign and decimals. "." or "-" alone would be read as 0 °C. */
+export const temperaturaValida = (v: string): boolean => /^-?\d+([.,]\d+)?$/.test(v.trim());
+
 /** Temperature check against the limits of the DSP register. */
 export function inAfaraLimitei(valoare: string, min: number | null, max: number | null): boolean {
-  if (valoare.trim() === '') return false;
+  if (!temperaturaValida(valoare)) return false;
   const t = num(valoare);
   return (min !== null && t < min) || (max !== null && t > max);
 }

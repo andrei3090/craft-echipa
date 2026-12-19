@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, PageTitle, SaveBar, inputCls } from '../components/ui';
-import { inAfaraLimitei, textLimita } from '../lib/calc';
+import { inAfaraLimitei, temperaturaValida, textLimita } from '../lib/calc';
 import { go } from '../lib/route';
 import { azi, newId, useDraft } from '../lib/session';
 import { useAvatare, useSaved } from '../lib/status';
@@ -26,7 +26,7 @@ export default function Temperaturi({ c, stare }: { c: Continut; stare?: Stare }
     const v = draft.val[a.id] ?? '';
     return { a, v, afara: inAfaraLimitei(v, a.min, a.max) };
   });
-  const lipsa = rows.filter(r => r.v.trim() === '');
+  const lipsa = rows.filter(r => !temperaturaValida(r.v));
   const faraActiune = rows.filter(r => r.afara && !(draft.act[r.a.id] ?? '').trim());
 
   const setVal = (id: string, v: string) => setDraft(d => ({ ...d, val: { ...d.val, [id]: v.replace(/[^\d,.\-−]/g, '').replace('−', '-') } }));
@@ -67,7 +67,7 @@ export default function Temperaturi({ c, stare }: { c: Continut; stare?: Stare }
         {rows.map(({ a, v, afara }) => (
           <Card key={a.id} tone={afara ? 'clay' : undefined}>
             <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-40 flex-1">
                 <div className="font-extrabold">{a.nume}</div>
                 <div className="text-sm text-muted">Limita: {textLimita(a.min, a.max)}</div>
               </div>
@@ -89,7 +89,7 @@ export default function Temperaturi({ c, stare }: { c: Continut; stare?: Stare }
       </div>
       {tried && (lipsa.length > 0 || faraActiune.length > 0) && (
         <p className="mt-4 font-bold text-clay">
-          {lipsa.length > 0 && `Lipsește temperatura la ${lipsa.length} aparat(e). `}
+          {lipsa.length > 0 && `Lipsește temperatura (sau nu e un număr) la ${lipsa.length === 1 ? 'un aparat' : `${lipsa.length} aparate`}: ${lipsa.map(r => r.a.nume).join(', ')}. `}
           {faraActiune.length > 0 && 'Scrie ce ai făcut la aparatele în afara limitei.'}
         </p>
       )}

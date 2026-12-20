@@ -78,7 +78,7 @@ export async function getScor(token: string): Promise<Scor> {
 }
 
 // ------------------------------------------------------------------ owner dashboard
-export const loginAdmin = (pin: string) => call<{ token: string }>('admin_login', { pin });
+export const loginAdmin = (pin: string) => call<{ token: string; data?: string; echipa?: { avatar: Avatar; token: string } | null }>('admin_login', { pin });
 export async function getPanou(token: string): Promise<PanouDate> {
   return PanouDate.parse(await call<unknown>('admin_panou', { token }));
 }

@@ -92,6 +92,7 @@ function Shell() {
           </button>
           <div className="flex-1" />
           <OutboxBadge />
+          {session!.avatar.admin && <button onClick={() => go('panou')} className="min-h-11 rounded-2xl bg-jungle px-4 font-bold text-white">Panou</button>}
           <span className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pr-3 pl-1.5 font-bold">
             <span className="text-2xl" aria-hidden>{session!.avatar.emoji}</span>{session!.avatar.nume}
           </span>
@@ -102,7 +103,7 @@ function Shell() {
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-5 pb-28 sm:px-6">{page}</main>
-      <TuraPicker stare={stare.data} />
+      {!session!.avatar.admin && <TuraPicker stare={stare.data} />}
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto grid max-w-4xl grid-cols-6">

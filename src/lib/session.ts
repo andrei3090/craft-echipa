@@ -10,6 +10,9 @@ export const oraAcum = () => new Date().toTimeString().slice(0, 5);
 export const newId = (tip: string) => `${azi()}-${tip}-${crypto.randomUUID().slice(0, 8)}`;
 
 const IDLE_MS = 30 * 60 * 1000;   // shared tablet: lock after 30 minutes without touch
+export const ADMIN_IDLE_MS = 15 * 60 * 1000;   // the owner's session locks sooner
+export const PANOU_KEY = 'craft-echipa-panou';
+const idleMs = (s: Session) => (s?.avatar.admin ? ADMIN_IDLE_MS : IDLE_MS);
 
 type Session = { avatar: Avatar; token: string; data: string } | null;
 
@@ -32,7 +35,10 @@ export const useSession = create<State>()(
       lastActive: Date.now(),
       drafts: {},
       signIn: s => set({ session: s, lastActive: Date.now() }),
-      signOut: () => set({ session: null }),
+      signOut: () => set(st => {
+        if (st.session?.avatar.admin) sessionStorage.removeItem(PANOU_KEY);   // leaving the owner's session also locks the dashboard
+        return { session: null };
+      }),
       touch: () => set({ lastActive: Date.now() }),
       setDraft: (key, v) => set(st => ({ drafts: { ...st.drafts, [key]: v } })),
       clearDraft: key => set(st => { const d = { ...st.drafts }; delete d[key]; return { drafts: d }; }),
@@ -44,7 +50,7 @@ export const useSession = create<State>()(
         if (!st) return;
         const today = azi();
         const drafts = Object.fromEntries(Object.entries(st.drafts).filter(([k]) => k.startsWith(today) || k.startsWith('W:') || k.startsWith('M:')));
-        const expired = !st.session || st.session.data !== today || Date.now() - st.lastActive > IDLE_MS;
+        const expired = !st.session || st.session.data !== today || Date.now() - st.lastActive > idleMs(st.session);
         useSession.setState({ drafts, session: expired ? null : st.session });
       },
     },
@@ -56,7 +62,7 @@ export function startIdleWatch() {
   ['pointerdown', 'keydown'].forEach(e => addEventListener(e, bump, { passive: true }));
   setInterval(() => {
     const { session, lastActive, signOut } = useSession.getState();
-    if (session && (Date.now() - lastActive > IDLE_MS || session.data !== azi())) signOut();
+    if (session && (Date.now() - lastActive > idleMs(session) || session.data !== azi())) signOut();
   }, 30_000);
 }
 

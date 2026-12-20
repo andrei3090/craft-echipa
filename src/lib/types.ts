@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const Avatar = z.object({ id: z.string(), emoji: z.string(), nume: z.string() });
+export const Avatar = z.object({ id: z.string(), emoji: z.string(), nume: z.string(), admin: z.boolean().optional() });
 export type Avatar = z.infer<typeof Avatar>;
 
 const Item = z.object({ id: z.string(), text: z.string() });

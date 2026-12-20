@@ -6,22 +6,34 @@ import { Button, Card, inputCls } from '../components/ui';
 import { getPanou, loginAdmin, SessionExpired } from '../lib/api';
 import { comparaSaptamani, deComandat, diferenteSaga, inchideriDeVerificat, lei, produseVandute, seTermina, vanzariPeZi, zileContinue, ziScurt, type ZiVanzari } from '../lib/panou';
 import { go } from '../lib/route';
+import { retoken } from '../lib/outbox';
+import { ADMIN_IDLE_MS, PANOU_KEY, useSession } from '../lib/session';
+import { retry } from '../lib/useSave';
 import type { PanouDate, Persoana, Saga, ZiPanou } from '../lib/types';
 
-const KEY = 'craft-echipa-panou';
-const IDLE_MS = 15 * 60_000;   // locks itself, in case it was opened on the shared tablet
+const KEY = PANOU_KEY;
+const IDLE_MS = ADMIN_IDLE_MS;   // locks itself, in case it was opened on the shared tablet
 
 export default function Panou() {
   const [token, setToken] = useState(() => sessionStorage.getItem(KEY) ?? '');
   const put = (t: string) => { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); setToken(t); };
-  return token ? <Ecran token={token} iesire={() => put('')} /> : <Intrare onToken={put} />;
+  const iesire = () => { put(''); if (useSession.getState().session?.avatar.admin) useSession.getState().signOut(); };
+  return token ? <Ecran token={token} iesire={iesire} /> : <Intrare onToken={put} />;
 }
 
 function Intrare({ onToken }: { onToken: (t: string) => void }) {
   const [pin, setPin] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('');
-    try { onToken((await loginAdmin(pin)).token); } catch (x) { setErr((x as Error).message); setPin(''); } finally { setBusy(false); }
+    try {
+      const r = await loginAdmin(pin);
+      if (r.echipa) {
+        await retoken(r.echipa.avatar.id, r.echipa.token);
+        useSession.getState().signIn({ avatar: r.echipa.avatar, token: r.echipa.token, data: r.data ?? '' });
+        retry();
+      }
+      onToken(r.token);
+    } catch (x) { setErr((x as Error).message); setPin(''); } finally { setBusy(false); }
   };
   return (
     <form onSubmit={submit} className="mx-auto flex min-h-full max-w-sm flex-col justify-center gap-4 px-4 text-center">
@@ -48,7 +60,7 @@ function Ecran({ token, iesire }: { token: string; iesire: () => void }) {
     addEventListener('pointerdown', bump); addEventListener('scroll', bump, { passive: true });
     return () => { clearTimeout(t); removeEventListener('pointerdown', bump); removeEventListener('scroll', bump); };
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const p = q.data;
+  const p = q.data, echipa = useSession(s => !!s.session?.avatar.admin);
   return (
     <div className="mx-auto max-w-4xl px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-12 sm:px-6">
       <header className="mb-4 flex items-center gap-3">
@@ -56,6 +68,7 @@ function Ecran({ token, iesire }: { token: string; iesire: () => void }) {
           <h1 className="font-display text-2xl text-jungle sm:text-3xl">Panou Craft Cafe</h1>
           <p className="text-sm text-muted">{p ? `Actualizat ${ziScurt(p.data)}, ${p.ora}` : 'Se încarcă…'}</p>
         </div>
+        {echipa && <button onClick={() => go('azi')} className="min-h-12 rounded-2xl border border-line bg-card px-3 text-sm font-extrabold">Aplicația echipei</button>}
         <button onClick={() => q.refetch()} aria-label="Actualizează" className="grid size-12 place-items-center rounded-2xl border border-line bg-card"><RefreshCw className={clsx('size-5', q.isFetching && 'animate-spin')} /></button>
         <button onClick={iesire} aria-label="Ieșire" className="grid size-12 place-items-center rounded-2xl border border-line bg-card"><LogOut className="size-5" /></button>
       </header>

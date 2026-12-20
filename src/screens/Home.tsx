@@ -55,7 +55,7 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
       )}
       <CereriBanner onOpen={() => go('program')} />
 
-      <ScorCard />
+      {!me.admin && <ScorCard />}
 
       {alerte.length > 0 && (
         <Card tone="clay">

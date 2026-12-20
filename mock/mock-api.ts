@@ -6,10 +6,10 @@ import { resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 const AVATARE = [
-  { id: 'girafa', emoji: '🦒', nume: 'Girafa' },
-  { id: 'maimuta', emoji: '🐒', nume: 'Maimuța' },
-  { id: 'papagal', emoji: '🦜', nume: 'Papagal' },
+  { id: 'girafa', emoji: '🐒', nume: 'Maimuța' },
+  { id: 'papagal', emoji: '🦁', nume: 'Leoaica' },
   { id: 'elefant', emoji: '🐘', nume: 'Elefant' },
+  { id: 'gorila', emoji: '🦍', nume: 'Gorila', admin: true },
 ];
 const PIN = '2580';
 
@@ -60,7 +60,7 @@ function demo(today: string): Row[] {
     const d = plus(n);
     const add = (avatar: string, tip: string, titlu: string, ora: string, rezumat: string, alerta: string, json: unknown) =>
       out.push({ id: `${d}-${out.length}`, data: d, ora, avatar, tip, titlu, rezumat, alerta, json });
-    ([['dim', 'girafa'], ['sea', 'maimuta']] as const).forEach(([t, a], k) => {
+    ([['dim', 'girafa'], ['sea', 'elefant']] as const).forEach(([t, a], k) => {
       add(a, 'tura', 'Tura', k ? '13:40' : '07:20', t, '', {});
       sarcini(t, d).forEach((s: { tip: string; titlu?: string; nume: string; de: number; pana: number }, i: number) => {
         if ((i * 7 + n * 5 + k * 3 + 200) % 11 === 0) return;                         // missing
@@ -105,7 +105,7 @@ export function mockApi(): Plugin {
           setTimeout(() => {
             if (d.action === 'avatare') return send({ ok: true, avatare: AVATARE });
             if (d.action === 'program') return send(program('programPublic', d.saptamani));
-            if (d.action === 'admin_login') return d.pin === '258000' ? send({ ok: true, token: `admin.${today()}.x` }) : send({ ok: false, error: 'PIN greșit' });
+            if (d.action === 'admin_login') return d.pin === '258000' ? send({ ok: true, token: `admin.${today()}.x`, data: today(), echipa: { avatar: AVATARE.find(a => a.id === 'gorila'), token: `gorila.${today()}.x` } }) : send({ ok: false, error: 'PIN greșit' });
             if (d.action === 'admin_panou') {
               if (d.token !== `admin.${today()}.x`) return send({ ok: false, error: 'sesiune expirată' });
               return send(panou(rows, today(), new Date().toTimeString().slice(0, 5)));

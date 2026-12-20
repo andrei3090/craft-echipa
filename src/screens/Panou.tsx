@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Button, Card, inputCls } from '../components/ui';
 import { getPanou, loginAdmin, SessionExpired } from '../lib/api';
 import { comparaSaptamani, deComandat, diferenteSaga, inchideriDeVerificat, lei, produseVandute, seTermina, vanzariPeZi, zileContinue, ziScurt, type ZiVanzari } from '../lib/panou';
+import { lunea } from '../lib/inventar';
 import { go } from '../lib/route';
 import { retoken } from '../lib/outbox';
 import { ADMIN_IDLE_MS, PANOU_KEY, useSession } from '../lib/session';
@@ -98,8 +99,16 @@ function Zile({ p }: { p: PanouDate }) {
   const z = p.zile.find(x => x.data === data) ?? p.zile[0];
   const n = (...s: string[]) => z.sarcini.filter(x => s.includes(x.stare)).length;
   const inch = inchideriDeVerificat(p.saga, p.zile.filter(x => x.ture.length || x.sarcini.some(s => s.avatar)).map(x => x.data), p.rapoarte, p.data, p.ora);
+  const inv = p.inventar, facut = !!inv && inv.data >= lunea(p.data);
   return (
     <div className="space-y-4">
+      <Card tone={facut ? 'leaf' : undefined}>
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="min-w-48 flex-1"><b>📦 Inventarul săptămânii: {facut ? 'numărat' : 'de făcut'}</b>
+            <span className="block text-sm text-muted">{inv ? `Ultimul: ${ziScurt(inv.data)}, ${cine(p, inv.avatar).nume}, ${inv.numarate} produse` : 'Nu a fost făcut niciodată.'}</span></p>
+          <Button variant="ghost" onClick={() => go('inventar')}>Deschide inventarul</Button>
+        </div>
+      </Card>
       {inch.length > 0 && (
         <Card tone="clay"><Titlu>Închideri de verificat, ultimele 14 zile</Titlu>
           <ul className="space-y-1">{inch.map(x => <li key={x.data}><b>{x.data === p.data ? 'Azi' : ziScurt(x.data)}</b>: {x.text}</li>)}</ul>

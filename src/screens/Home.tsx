@@ -55,6 +55,17 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
       )}
       <CereriBanner onOpen={() => go('program')} />
 
+      {c.inventar && stare && !inv && (
+        <button onClick={() => go('inventar')} className="flex w-full items-center gap-3 rounded-3xl border border-sun bg-sun-soft p-4 text-left shadow-sm">
+          <span className="text-3xl" aria-hidden>📦</span>
+          <span className="flex-1">
+            <span className="block font-extrabold">Inventarul săptămânii: de făcut</span>
+            <span className="block text-sm text-muted">{d.getDay() === 1 ? 'Azi, după raportul Z' : c.inventar.cand}</span>
+          </span>
+          <ChevronRight className="size-5 text-muted" />
+        </button>
+      )}
+
       {!me.admin && <ScorCard />}
 
       {alerte.length > 0 && (
@@ -104,10 +115,10 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
           done={!!saved('temperaturi', 'Temperaturi dimineața') && !!saved('temperaturi', 'Temperaturi seara')} />
         <Tile onClick={() => go('raport')} icon={<Wallet className="size-7 text-jungle" />} title="Raport de închidere"
           sub="Z, card, numerar, pierderi, de comandat" done={!!saved('raport')} right={who(saved('raport'))} />
-        {c.inventar && (
+        {c.inventar && inv && (
           <Tile onClick={() => go('inventar')} icon={<Package className="size-7 text-jungle" />} title="Inventarul săptămânii"
-            sub={inv ? `Numărat pe ${inv.data.slice(8, 10)}.${inv.data.slice(5, 7)}` : d.getDay() === 1 ? 'Azi, după raportul Z' : c.inventar.cand}
-            done={!!inv} right={inv && <span className="text-sm font-bold text-jungle">✔ {av(inv.avatar).emoji}</span>} />
+            sub={`Numărat pe ${inv.data.slice(8, 10)}.${inv.data.slice(5, 7)}`}
+            done right={<span className="text-sm font-bold text-jungle">✔ {av(inv.avatar).emoji}</span>} />
         )}
       </section>
 

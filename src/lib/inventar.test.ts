@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curata, lunea, numarat, totalProdus } from './inventar';
+import { curata, goale, lunea, nuAvem, numarat, totalProdus } from './inventar';
 
 const buc = { cod: '1', nume: 'Produs', um: 'buc', nota: '', campuri: [{ id: 'a', label: 'Bar', factor: 1 }, { id: 'b', label: 'Depozit', factor: 1 }] };
 const tort = { ...buc, campuri: [{ id: 'a', label: 'Întregi', factor: 1 }, { id: 'b', label: 'Felii', factor: 1 / 12 }] };
@@ -14,11 +14,20 @@ describe('weekly stock count', () => {
     expect(totalProdus(lapte, { a: '40', b: '350' })).toBe(40.35);
   });
   it('tells "none left" apart from "not counted"', () => {
-    expect(numarat(undefined)).toBe(false);
-    expect(numarat({ a: '', b: '' })).toBe(false);
-    expect(numarat({ a: ',' })).toBe(false);
-    expect(numarat({ a: '0' })).toBe(true);
-    expect(numarat({ b: '3' })).toBe(true);
+    expect(numarat(buc, undefined)).toBe(false);
+    expect(numarat(buc, { a: '', b: '' })).toBe(false);
+    expect(numarat(buc, { a: ',', b: '1' })).toBe(false);
+    expect(numarat(buc, { a: '0', b: '0' })).toBe(true);
+  });
+  it('is not counted while one of the places is still empty', () => {
+    expect(numarat(buc, { b: '0' })).toBe(false);
+    expect(numarat(buc, { a: '5', b: '' })).toBe(false);
+    expect(goale(buc, { b: '0' })).toEqual(['Bar']);
+    expect(goale(buc, { a: '5', b: '2' })).toEqual([]);
+  });
+  it('"none left" fills every place with zero', () => {
+    expect(nuAvem(lapte)).toEqual({ a: '0', b: '0' });
+    expect(numarat(lapte, nuAvem(lapte))).toBe(true);
   });
   it('keeps only digits and one decimal comma', () => {
     expect(curata('12a')).toBe('12');

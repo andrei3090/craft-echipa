@@ -3,8 +3,15 @@ import type { ProdusInventar } from './types';
 
 export type Numaratoare = Record<string, string>;   // field id -> what she typed
 
-/** Counted = at least one field filled in. Zero is a count, an empty field or a lone comma is not. */
-export const numarat = (v: Numaratoare | undefined): boolean => !!v && Object.values(v).some(x => /\d/.test(x));
+/** The places (bar, freezer, opened pack...) with nothing written yet. Zero is a count, an empty field or a lone comma is not. */
+export const goale = (p: ProdusInventar, v: Numaratoare | undefined): string[] =>
+  p.campuri.filter(c => !/\d/.test(v?.[c.id] ?? '')).map(c => c.label);
+
+/** Counted = every place filled in: "0 in the display" says nothing about the freezer. */
+export const numarat = (p: ProdusInventar, v: Numaratoare | undefined): boolean => goale(p, v).length === 0;
+
+/** "None left": zero in every place. */
+export const nuAvem = (p: ProdusInventar): Numaratoare => Object.fromEntries(p.campuri.map(c => [c.id, '0']));
 
 /** Total in the stock unit (pieces, kg, litres), with 3 decimals like the stock ledger. */
 export const totalProdus = (p: ProdusInventar, v: Numaratoare | undefined): number =>

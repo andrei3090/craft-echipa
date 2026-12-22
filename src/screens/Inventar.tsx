@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { useState } from 'react';
 import { Button, Card, PageTitle, Progress, SaveBar, inputCls } from '../components/ui';
-import { curata, lunea, numarat, totalProdus, type Numaratoare } from '../lib/inventar';
+import { curata, goale, lunea, nuAvem, numarat, totalProdus, type Numaratoare } from '../lib/inventar';
 import { go } from '../lib/route';
 import { azi, newId, oraAcum, useDraft } from '../lib/session';
 import { useAvatare } from '../lib/status';
@@ -21,7 +21,7 @@ export default function Inventar({ c, stare }: { c: Continut; stare?: Stare }) {
   if (!inv) return <PageTitle emoji="📦" title="Inventar" sub="Lista de numărat nu s-a încărcat încă. Închide și deschide aplicația." />;
 
   const toate = inv.grupe.flatMap(g => g.produse);
-  const lipsa = (p: ProdusInventar[]) => p.filter(x => !numarat(draft.val[x.cod])).length;
+  const lipsa = (p: ProdusInventar[]) => p.filter(x => !numarat(x, draft.val[x.cod])).length;
   const ramase = lipsa(toate);
   const g = inv.grupe[grupa];
   const gata = stare?.inventar;
@@ -69,14 +69,17 @@ export default function Inventar({ c, stare }: { c: Continut; stare?: Stare }) {
       <div className="space-y-3">
         {g.produse.map(p => {
           const v = draft.val[p.cod];
-          const ok = numarat(v);
+          const ok = numarat(p, v);
+          const gol = goale(p, v);
+          const inceput = !ok && gol.length < p.campuri.length;   // some places counted, some not
           const zero = ok && totalProdus(p, v) === 0;
           return (
-            <Card key={p.cod} tone={ok ? 'leaf' : tried ? 'clay' : undefined} className="!p-3 sm:!p-4">
+            <Card key={p.cod} tone={ok ? 'leaf' : tried || inceput ? 'clay' : undefined} className="!p-3 sm:!p-4">
               <div className="flex flex-wrap items-end gap-3">
                 <div className="min-w-48 flex-1 self-center">
                   <div className="font-extrabold leading-snug">{p.nume}</div>
                   {p.nota && <div className="text-sm text-muted">{p.nota}</div>}
+                  {inceput && <div className="text-sm font-bold text-clay">Mai completează: {gol.join(', ')}. Scrie 0 dacă nu e nimic.</div>}
                 </div>
                 {p.campuri.map(f => (
                   <label key={f.id} className="block w-28 flex-1 sm:flex-none">
@@ -86,7 +89,7 @@ export default function Inventar({ c, stare }: { c: Continut; stare?: Stare }) {
                       className={clsx(inputCls, '!px-2 text-center text-xl font-extrabold')} />
                   </label>
                 ))}
-                <button onClick={() => put(p.cod, zero ? {} : { [p.campuri[0].id]: '0' })} aria-pressed={zero} aria-label={`Nu avem: ${p.nume}`}
+                <button onClick={() => put(p.cod, zero ? {} : nuAvem(p))} aria-pressed={zero} aria-label={`Nu avem: ${p.nume}`}
                   className={clsx('min-h-[3.4rem] w-20 rounded-2xl border text-sm font-bold', zero ? 'border-jungle bg-jungle text-white' : 'border-line bg-white text-muted')}>Nu avem</button>
               </div>
             </Card>
@@ -100,7 +103,7 @@ export default function Inventar({ c, stare }: { c: Continut; stare?: Stare }) {
             placeholder="Ex.: 2 croissante rupte, o cutie de lapte expirată" />
         </label>
       )}
-      {tried && ramase > 0 && <p className="mt-4 font-bold text-clay">Mai sunt {ramase} produse nenumărate. Dacă un produs nu mai e, apasă „Nu avem”.</p>}
+      {tried && ramase > 0 && <p className="mt-4 font-bold text-clay">{ramase === 1 ? 'Mai e un produs neterminat' : `Mai sunt ${ramase} ${ramase % 100 >= 20 || ramase % 100 === 0 ? 'de ' : ''}produse neterminate`}. Completează toate câmpurile; dacă un produs nu mai e deloc, apasă „Nu avem”.</p>}
       <SaveBar>
         {grupa < inv.grupe.length - 1 && <Button variant="ghost" onClick={() => goGrupa(grupa + 1)}>Mai departe: {inv.grupe[grupa + 1].nume}</Button>}
         <Button onClick={submit} busy={busy}>Salvează inventarul</Button>

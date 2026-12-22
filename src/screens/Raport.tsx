@@ -32,6 +32,7 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
   const av = useAvatare();
   const [tried, setTried] = useState(false);
   const sv = saved('raport');
+  const scoase = (stare?.zi ?? []).filter(x => x.tip === 'consum').length;
 
   const calc = calculeaza(d.v);
   const numarat = totalBancnote(d.bancnote);
@@ -158,7 +159,14 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
             </Field>
           </Card>)}
 
-      {table('pierderi', 'Pierderi (aruncate)')}
+      {c.formulare.consum && (
+        <Card tone={scoase ? 'leaf' : 'sun'}>
+          <h2 className="font-extrabold">{c.formulare.consum.emoji} {c.formulare.consum.titlu}</h2>
+          <p className="my-2">{scoase ? `Azi s-a scris de ${scoase === 1 ? 'o dată' : `${scoase} ori`}.` : 'Azi nu s-a scris nimic.'} S-a mai aruncat, spart, oferit sau consumat ceva? Scrie acum; ce completezi aici rămâne pe tabletă.</p>
+          <Button variant="ghost" onClick={() => go('form/consum')}>Scrie ce a ieșit din stoc</Button>
+        </Card>
+      )}
+      {!c.formulare.consum && table('pierderi', 'Pierderi (aruncate)')}
       {table('de_comandat', 'De comandat')}
       {table('petreceri', 'Petreceri și ateliere azi')}
 

@@ -26,6 +26,7 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
   const alerte = (stare?.zi ?? []).filter(x => x.alerta);
   const saptDone = c.saptamanal.filter(i => stare?.saptamanal[i.id]).length;
   const inv = stare?.inventar;
+  const scoase = (stare?.zi ?? []).filter(x => x.tip === 'consum').length;
   const prog = useProgram().data;
   const ziProg = prog?.saptamani[0]?.zile.find(z => z.data === prog.azi);
   const tureMele = ziProg?.sloturi.filter(s => s.avatar === me.id || s.tura === 'T') ?? [];
@@ -62,6 +63,18 @@ export default function Home({ c, stare, loading }: { c: Continut; stare?: Stare
             <span className="block font-extrabold">Inventarul săptămânii: de făcut</span>
             <span className="block text-sm text-muted">{d.getDay() === 1 ? 'Azi, după raportul Z' : c.inventar.cand}</span>
           </span>
+          <ChevronRight className="size-5 text-muted" />
+        </button>
+      )}
+
+      {c.formulare.consum && (
+        <button onClick={() => go('form/consum')} className="flex w-full items-center gap-3 rounded-3xl border border-line bg-card p-4 text-left shadow-sm">
+          <span className="text-3xl" aria-hidden>{c.formulare.consum.emoji}</span>
+          <span className="flex-1">
+            <span className="block font-extrabold">{c.formulare.consum.titlu}</span>
+            <span className="block text-sm text-muted">Aruncat, spart, oferit sau consumat de echipă: scrii pe loc</span>
+          </span>
+          {scoase > 0 && <span className="text-sm font-bold text-jungle">azi: {scoase}</span>}
           <ChevronRight className="size-5 text-muted" />
         </button>
       )}

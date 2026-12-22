@@ -98,7 +98,7 @@ export const Stare = z.object({
 });
 export type Stare = z.infer<typeof Stare>;
 
-export type TipInregistrare = 'zilnic' | 'runde' | 'temperaturi' | 'saptamanal' | 'lunar' | 'raport' | 'incident' | 'receptie' | 'reglaj' | 'tura' | 'inventar';
+export type TipInregistrare = 'zilnic' | 'runde' | 'temperaturi' | 'saptamanal' | 'lunar' | 'raport' | 'incident' | 'receptie' | 'reglaj' | 'tura' | 'inventar' | 'consum';
 export type Inregistrare = {
   id: string;
   tip: TipInregistrare;

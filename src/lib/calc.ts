@@ -44,6 +44,19 @@ export function greseliRaport(v: Valori): Record<string, string> {
   return g;
 }
 
+export type TrimisSaga = 'da' | 'nu' | undefined;
+/** What is missing from the "sales sent to SAGA" step; empty = the report can be sent. */
+export function greseliSaga(trimis: TrimisSaga, motiv: string): string {
+  if (!trimis) return 'Alege dacă ai trimis vânzările în SAGA.';
+  if (trimis === 'nu' && motiv.trim().length < 5) return 'Scrie pe scurt de ce nu s-au trimis vânzările.';
+  return '';
+}
+
+/** Unsent sales go first under "probleme", which the evening e-mail already lists as a thing to check. */
+export function problemeCuSaga(trimis: TrimisSaga, motiv: string, probleme: string): string {
+  return [trimis === 'nu' ? `Vânzările NU sunt trimise în SAGA (${motiv.trim()}).` : '', probleme.trim()].filter(Boolean).join(' ');
+}
+
 /** A real reading: digits, one optional sign and decimals. "." or "-" alone would be read as 0 °C. */
 export const temperaturaValida = (v: string): boolean => /^-?\d+([.,]\d+)?$/.test(v.trim());
 

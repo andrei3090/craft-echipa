@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculeaza, greseliRaport, inAfaraLimitei, num, temperaturaValida, textLimita, totalBancnote } from './calc';
+import { calculeaza, greseliRaport, inAfaraLimitei, num, temperaturaValida, textLimita, totalBancnote, greseliSaga, problemeCuSaga } from './calc';
 
 describe('closing report', () => {
   it('balances when cash and card match', () => {
@@ -47,5 +47,19 @@ describe('temperatures', () => {
     expect(textLimita(2, 8)).toBe('+2 … +8 °C');
     expect(textLimita(0, 4)).toBe('0 … +4 °C');
     expect(textLimita(null, -18)).toBe('-18 °C sau mai rece');
+  });
+});
+
+describe('sales sent to SAGA', () => {
+  it('needs an answer, and a reason when the sales were not sent', () => {
+    expect(greseliSaga(undefined, '')).not.toBe('');
+    expect(greseliSaga('nu', '  ')).not.toBe('');
+    expect(greseliSaga('nu', 'nu merge netul')).toBe('');
+    expect(greseliSaga('da', '')).toBe('');
+  });
+  it('puts unsent sales first under problems and leaves the rest alone', () => {
+    expect(problemeCuSaga('nu', ' eroare ', 'cană spartă')).toBe('Vânzările NU sunt trimise în SAGA (eroare). cană spartă');
+    expect(problemeCuSaga('da', 'text vechi', ' cană spartă ')).toBe('cană spartă');
+    expect(problemeCuSaga('da', '', '')).toBe('');
   });
 });

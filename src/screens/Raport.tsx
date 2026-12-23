@@ -3,7 +3,7 @@ import { Camera, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card, CheckRow, Field, PageTitle, SaveBar, inputCls } from '../components/ui';
-import { calculeaza, greseliRaport, totalBancnote } from '../lib/calc';
+import { calculeaza, greseliRaport, greseliSaga, problemeCuSaga, totalBancnote, type TrimisSaga } from '../lib/calc';
 import { photoToBase64 } from '../lib/image';
 import { go } from '../lib/route';
 import { azi, newId, useDraft } from '../lib/session';
@@ -19,6 +19,8 @@ type Draft = {
   probleme: string;
   explicatie?: string;
   verificari: Record<string, boolean>;
+  saga?: TrimisSaga;
+  sagaMotiv?: string;
 };
 const CALC = new Set(['dif_card', 'dif_numerar', 'plic']);
 
@@ -42,6 +44,7 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
   // differences count only once every amount is written, otherwise a half-filled form looks wrong
   const diferente = gata ? ([['Z față de numerar + card', calc.dif_z], ['Card', calc.dif_card], ['Numerar', calc.dif_numerar]] as const).filter(x => x[1] !== 0) : [];
   const explicatie = (d.explicatie ?? '').trim(), faraExplicatie = diferente.length > 0 && explicatie.length < 10;
+  const motivSaga = d.sagaMotiv ?? '', greseliS = greseliSaga(d.saga, motivSaga);
 
   const field = ([label, unit, key]: [string, string, string]) => {
     if (CALC.has(key)) {
@@ -106,6 +109,7 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
     setTried(true);
     if (!gata) { toast.error(`De completat: ${Object.keys(greseli).map(k => eticheta[k] ?? k).join(', ')}.`); return; }
     if (faraExplicatie) { toast.error('Scrie pe scurt de ce nu iese suma.'); document.getElementById('explicatie')?.focus(); return; }
+    if (greseliS) { toast.error(greseliS); document.getElementById('saga')?.scrollIntoView({ block: 'center' }); return; }
     const ok = await save({
       id: newId('raport'), tip: 'raport', titlu: 'Raport de închidere',
       continut: {
@@ -114,8 +118,8 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
         dif_z: calc.dif_z, dif_card: calc.dif_card, dif_numerar: calc.dif_numerar, explicatie: diferente.length ? explicatie : '',
         bancnote: d.bancnote,
         pierderi: (d.tabele.pierderi ?? []), de_comandat: (d.tabele.de_comandat ?? []), petreceri: (d.tabele.petreceri ?? []),
-        probleme: d.probleme.trim(),
-        verificari: r.verificari.map(v => ({ text: v, facut: !!d.verificari[v] })),
+        probleme: problemeCuSaga(d.saga, motivSaga, d.probleme),
+        verificari: [{ text: 'Vânzările trimise din PubLine în SAGA', facut: d.saga === 'da' }, ...r.verificari.map(v => ({ text: v, facut: !!d.verificari[v] }))],
       },
       poze: poze.filter(p => p.b64).map(p => ({ b64: p.b64 })),
     });
@@ -158,6 +162,23 @@ export default function Raport({ c, stare }: { c: Continut; stare?: Stare }) {
               <textarea id="explicatie" rows={2} value={d.explicatie ?? ''} onChange={e => setD(p => ({ ...p, explicatie: e.target.value }))} className={clsx(inputCls, tried && faraExplicatie && 'border-clay')} />
             </Field>
           </Card>)}
+
+      <div id="saga">
+        <Card tone={d.saga === 'da' ? 'leaf' : d.saga === 'nu' || tried ? 'clay' : 'sun'}>
+          <h2 className="font-extrabold">Vânzările de azi în SAGA</h2>
+          <p className="my-2">După raportul Z, în PubLine: <b>Operații → Vânzări → Transfer date în SAGA</b>. Verifică să apară ziua de azi, apoi apasă butonul de transfer.</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Vânzările de azi în SAGA">
+            {([['da', 'Am trimis vânzările'], ['nu', 'Nu am putut']] as const).map(([k, t]) => (
+              <button key={k} type="button" role="radio" aria-checked={d.saga === k} onClick={() => setD(p => ({ ...p, saga: k }))}
+                className={clsx('rounded-2xl border-2 px-4 py-3 font-bold', d.saga === k ? (k === 'da' ? 'border-jungle bg-jungle text-white' : 'border-clay bg-clay text-white') : 'border-line bg-card')}>{t}</button>
+            ))}
+          </div>
+          {d.saga === 'nu' && <div className="mt-3"><Field label="De ce nu s-a putut?" hint="De exemplu: nu văd ecranul, apare o eroare, nu merge internetul.">
+            <input value={motivSaga} onChange={e => setD(p => ({ ...p, sagaMotiv: e.target.value }))} className={clsx(inputCls, tried && greseliS && 'border-clay')} />
+          </Field></div>}
+          {tried && greseliS && <p className="mt-2 font-bold text-clay">{greseliS}</p>}
+        </Card>
+      </div>
 
       {c.formulare.consum && (
         <Card tone={scoase ? 'leaf' : 'sun'}>
